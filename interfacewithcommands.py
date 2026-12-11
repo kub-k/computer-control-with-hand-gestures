@@ -13,6 +13,7 @@ from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 from ctypes import cast, POINTER
 from ctypes.wintypes import HWND, UINT
 import subprocess
+import screen_brightness_control as sbc
 
 class CameraApp:
     def __init__(self, root, image_path):
@@ -315,19 +316,19 @@ class CameraApp:
         current_volume = volume.GetMasterVolumeLevelScalar()
         volume.SetMasterVolumeLevelScalar(max(0.0, current_volume - 0.1), None)
 
+    # Uses WMI on laptop screens and DDC/CI on external monitors.
+    # If the display does not support it, log and continue instead of freezing the app.
+    def change_brightness(self, step):
+        try:
+            sbc.set_brightness(f"{step:+d}")
+        except Exception as e:
+            print(f"Brightness control not supported on this display: {e}")
+
     def brightness_up(self):
-        current_brightness = int(subprocess.check_output(
-            "powershell (Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightness).CurrentBrightness"))
-        new_brightness = min(current_brightness + 10, 100)
-        subprocess.run(["powershell",
-                        f"(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods).WmiSetBrightness(1,{new_brightness})"])
+        self.change_brightness(10)
 
     def brightness_down(self):
-        current_brightness = int(subprocess.check_output(
-            "powershell (Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightness).CurrentBrightness"))
-        new_brightness = max(current_brightness - 10, 0)
-        subprocess.run(["powershell",
-                        f"(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods).WmiSetBrightness(1,{new_brightness})"])
+        self.change_brightness(-10)
 
     def desktop(self):
         pyautogui.hotkey('winleft', 'd')
