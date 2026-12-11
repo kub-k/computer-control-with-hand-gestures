@@ -1,0 +1,23 @@
+# Python 3.10 - 3.11 required (match statement; TensorFlow / MediaPipe support)
+
+# Model & hand tracking
+# hand_sign_model.h5 was saved with Keras 3, so TensorFlow 2.16+ is needed
+tensorflow==2.17.1
+# 0.10.21: last versions before 0.10.30 still ship the legacy mp.solutions API used here
+mediapipe==0.10.21
+numpy<2
+
+# Image & GUI
+opencv-python
+pillow
+
+# System commands (Windows)
+pyautogui
+# newer pycaw versions removed AudioDevice.Activate used by the volume commands
+pycaw==20240210; sys_platform == "win32"
+comtypes; sys_platform == "win32"
+plyer
+
+# Data prep & training (dataprep.py, train.py)
+scikit-learn
+matplotlib
