@@ -1,11 +1,11 @@
-# (☞ﾟヮﾟ)☞ computer control with hand gestures ☜(ﾟヮﾟ☜)
+# ☞ computer control with hand gestures ☜
 
-![Platform](https://img.shields.io/badge/platform-Windows-pink) ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11-lightpink)
+![Platform](https://img.shields.io/badge/platform-Windows-red) ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11-red)
 
 **control your computer with just your hands!** show a hand sign to your webcam and the app mutes your music, turns up the volume, skips to the next slide or shows your desktop. no keyboard, no mouse needed.
 
 <p align="center">
-<img width="700" alt="app screenshot" src="Image/screenshot.png" />
+<img width="450" alt="gesture guide" src="Image/gesture.png" />
 </p>
 
 ## table of contents
@@ -70,7 +70,7 @@
 5. the last 3 commands appear under the camera with your hand image, each new one on the left of the previous ones
 
 <p align="center">
-<img width="450" alt="gesture guide" src="Image/gesture.png" />
+<img width="700" alt="app screenshot" src="Image/screenshot.png" />
 </p>
 
 ### the red line
