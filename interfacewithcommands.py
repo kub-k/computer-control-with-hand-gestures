@@ -72,46 +72,76 @@ class CameraApp:
 
     # Sets up the GUI with camera and prediction frames.
     def setup_gui(self, image_path):
+        self.root.minsize(900, 550)
 
-        # Left frame
-        left_frame = tk.Frame(self.root, width=640, height=720)
-        left_frame.pack(side="left", padx=10, pady=10)
+        self.root.columnconfigure(0, weight=5, uniform="columns")
+        self.root.columnconfigure(1, weight=4, uniform="columns")
+        self.root.rowconfigure(0, weight=1)
 
-        # Camera frame
-        camera_frame = tk.Frame(left_frame, width=640, height=360)
-        camera_frame.pack(side="top", padx=10, pady=10)
-        self.camera_label = tk.Label(camera_frame)
-        self.camera_label.pack()
+        left_frame = tk.Frame(self.root)
+        left_frame.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
+        left_frame.columnconfigure(0, weight=1)
+        left_frame.rowconfigure(0, weight=1)
+        left_frame.rowconfigure(1, weight=0)
 
-        # Bottom image frame
-        bottom_image_frame = tk.Frame(left_frame, width=640, height=360)
-        bottom_image_frame.pack(side="top", padx=10, pady=10)
+        # place() so the image size never resizes the frame
+        self.camera_container = tk.Frame(left_frame)
+        self.camera_container.grid(row=0, column=0, sticky="nsew")
+        self.camera_label = tk.Label(self.camera_container)
+        self.camera_label.place(relx=0.5, rely=0.5, anchor="center")
 
-        # Divide bottom image frame into three sections
+        self.predictions_container = tk.Frame(left_frame)
+        self.predictions_container.grid(row=1, column=0, sticky="ew", pady=(10, 0))
         self.prediction_frames = []
         for i in range(3):
-            frame = tk.Frame(bottom_image_frame, width=213, height=360)
+            self.predictions_container.columnconfigure(i, weight=1, uniform="predictions")
+            frame = tk.Frame(self.predictions_container)
+            frame.grid(row=0, column=2 - i, sticky="n", padx=10, pady=5)
             text_label = tk.Label(frame, text="", fg="gray33", font=("Helvetica", 20), pady=5)
             text_label.pack()
-            frame.pack(side="right", padx=20, pady=5)
             image_label = tk.Label(frame)
             image_label.pack()
             self.prediction_frames.append((image_label, text_label))
 
-        # Right frame
-        image_frame = tk.Frame(self.root, width=640, height=720)
-        image_frame.pack(side="right", padx=10, pady=10)
-        image_label = tk.Label(image_frame)
-        image_label.pack()
-        image = self.load_image(image_path, (640, 720))
-        image_label.config(image=image)
-        image_label.image = image
+        self.guide_container = tk.Frame(self.root)
+        self.guide_container.grid(row=0, column=1, sticky="nsew", padx=10, pady=10)
+        self.guide_label = tk.Label(self.guide_container)
+        self.guide_label.place(relx=0.5, rely=0.5, anchor="center")
+        self.guide_image = Image.open(image_path)
 
-    # Loads and resizes an image from the given path.
-    def load_image(self, path, size):
-        image = Image.open(path)
-        image = image.resize(size, Image.LANCZOS)
-        return ImageTk.PhotoImage(image)
+        self._resize_job = None
+        self.root.bind("<Configure>", self.on_window_resize)
+        self.root.after(100, self.refresh_scaled_images)
+
+    def on_window_resize(self, event):
+        if event.widget is not self.root:
+            return
+        if self._resize_job is not None:
+            self.root.after_cancel(self._resize_job)
+        self._resize_job = self.root.after(100, self.refresh_scaled_images)
+
+    def refresh_scaled_images(self):
+        self._resize_job = None
+        width = self.guide_container.winfo_width()
+        height = self.guide_container.winfo_height()
+        if width > 1 and height > 1:
+            image = self.fit_image(self.guide_image, width, height)
+            imgtk = ImageTk.PhotoImage(image)
+            self.guide_label.config(image=imgtk)
+            self.guide_label.image = imgtk
+        self.display_latest_predictions()
+
+    def fit_image(self, image, max_width, max_height):
+        scale = min(max_width / image.width, max_height / image.height)
+        new_size = (max(1, int(image.width * scale)), max(1, int(image.height * scale)))
+        return image.resize(new_size, Image.LANCZOS)
+
+    def prediction_thumbnail_size(self):
+        width = self.predictions_container.winfo_width()
+        height = self.root.winfo_height()
+        if width <= 1 or height <= 1:
+            return 150
+        return max(80, min(200, width // 3 - 30, height // 5))
 
     # Predicts the hand sign from the given image frame using the trained model.
     def predict_hand_sign(self, frame):
@@ -241,10 +271,11 @@ class CameraApp:
 
     # Displays the latest three predictions on the GUI.
     def display_latest_predictions(self):
+        size = self.prediction_thumbnail_size()
         for i, (image_label, text_label) in enumerate(self.prediction_frames):
             if i < len(self.latest_predictions):
                 cropped_hand, hand_sign, _ = self.latest_predictions[i]
-                img = cv2.resize(cropped_hand, (150,150))
+                img = cv2.resize(cropped_hand, (size, size))
                 img = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
                 imgtk = ImageTk.PhotoImage(image=img)
 
@@ -284,6 +315,14 @@ class CameraApp:
 
     # Updates the given label with the provided frame image.
     def update_image_label(self, label, frame):
+        max_width = self.camera_container.winfo_width()
+        max_height = self.camera_container.winfo_height()
+        if max_width > 1 and max_height > 1:
+            frame_height, frame_width = frame.shape[:2]
+            scale = min(max_width / frame_width, max_height / frame_height)
+            new_size = (max(1, int(frame_width * scale)), max(1, int(frame_height * scale)))
+            interpolation = cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR
+            frame = cv2.resize(frame, new_size, interpolation=interpolation)
         img = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
         imgtk = ImageTk.PhotoImage(image=img)
         label.imgtk = imgtk
@@ -343,7 +382,12 @@ class CameraApp:
         pyautogui.press("left")
 
     def fullscreen(self):
-        pyautogui.hotkey('win', 'up')
+        user32 = ctypes.windll.user32
+        hwnd = user32.GetForegroundWindow()
+        if user32.IsZoomed(hwnd):
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        else:
+            user32.ShowWindow(hwnd, 3)  # SW_MAXIMIZE
 
     # Handles the closing of the application.
     def on_closing(self):
